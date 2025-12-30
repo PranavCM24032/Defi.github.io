@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DeFiSure Lend | Secure Crypto Lending & Trading</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  
+  <style>
+    :root {
+      --brand-indigo: #4f46e5;
+      --brand-bitcoin: #f7931a;
+      --brand-emerald: #10b981;
+      --brand-rose: #f43f5e;
+    }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+    }
+    
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    
+    .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+    .animate-slide-in-right { animation: slideInRight 0.3s ease-out; }
+    
+    /* Custom Scrollbar */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 10px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 10px;
+    }
+    
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      ring: 2px;
+      ring-color: #4f46e5;
+      border-color: #4f46e5;
+    }
+    
+    /* Remove default arrows from number input */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    
+    /* Utilities */
+    .hidden-display { display: none; }
+    
+    /* Glassmorphism */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+    
+    /* Input shake animation for errors */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+      20%, 40%, 60%, 80% { transform: translateX(5px); }
+    }
+    
+    .shake {
+      animation: shake 0.5s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+    
+    // Constants
+    const FEES = {
+        SWAP: 0.015, // 1.5%
+        LOAN: 0.05   // 5% origination
+    };
+
+    // App State
+    const AppState = {
+      isAuthenticated: false,
+      user: null,
+      activeTab: 'portfolio',
+      modalType: null,
+      selectedAsset: null,
+      amount: '',
+      recipient: '',
+      prices: { 
+        BTC: 61520.42, 
+        ETH: 3450.42, 
+        MATIC: 0.85, 
+        USDC: 1.00,
+        SOL: 132.50
+      },
+      assets: [
+        { symbol: 'BTC', name: 'Bitcoin', logo: '₿', decimals: 8, supplyApy: 3.2, borrowApy: 4.8, savingsApy: 4.5, walletBalance: 0.025, supplied: 0, borrowed: 0, saved: 0 },
+        { symbol: 'ETH', name: 'Ethereum', logo: '💎', decimals: 18, supplyApy: 2.8, borrowApy: 4.1, savingsApy: 3.8, walletBalance: 1.5, supplied: 0, borrowed: 0, saved: 0 },
+        { symbol: 'USDC', name: 'USD Coin', logo: '💵', decimals: 6, supplyApy: 4.5, borrowApy: 6.2, savingsApy: 5.8, walletBalance: 2500, supplied: 0, borrowed: 0, saved: 0 },
+        { symbol: 'MATIC', name: 'Polygon', logo: '🟣', decimals: 18, supplyApy: 7.2, borrowApy: 9.8, savingsApy: 8.4, walletBalance: 850, supplied: 0, borrowed: 0, saved: 0 },
+        { symbol: 'SOL', name: 'Solana', logo: '🔸', decimals: 9, supplyApy: 5.8, borrowApy: 8.2, savingsApy: 7.1, walletBalance: 12.5, supplied: 0, borrowed: 0, saved: 0 },
+      ],
+      activeLoans: [],
+      users: [],
+      currentView: 'login'
+    };
+
+    // Initialize default asset
+    if (AppState.assets.length > 0) {
+        AppState.selectedAsset = AppState.assets[0];
+    }
+
+    // --- Utility Functions ---
+    const formatUSD = (amount) => {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(amount);
+    };
+
+    const formatNumber = (num, decimals = 4) => {
+      return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: decimals
+      }).format(num);
+    };
+
+    const getPrice = (symbol) => AppState.prices[symbol] || 0;
+
+    const calculateStats = () => {
+      const supplyVal = AppState.assets.reduce((acc, a) => acc + (a.supplied * getPrice(a.symbol)), 0);
+      const borrowVal = AppState.assets.reduce((acc, a) => acc + (a.borrowed * getPrice(a.symbol)), 0) + 
+                       AppState.activeLoans.reduce((acc, l) => acc + l.amount, 0);
+      const savingsVal = AppState.assets.reduce((acc, a) => acc + (a.saved * getPrice(a.symbol)), 0);
+      const walletVal = AppState.assets.reduce((acc, a) => acc + (a.walletBalance * getPrice(a.symbol)), 0);
+      
+      const health = borrowVal === 0 ? 99.9 : (supplyVal * 0.8) / borrowVal;
+      
+      return {
+        netWorth: walletVal + supplyVal + savingsVal - borrowVal,
+        supplyBalance: supplyVal,
+        borrowBalance: borrowVal,
+        savingsBalance: savingsVal,
+        healthFactor: health,
+        creditScore: 785
+      };
+    };
+
+    // --- FIXED: Smart DOM Update System ---
+    function updateAmount(value) {
+      // Store the element that currently has focus
+      const activeElement = document.activeElement;
+      const activeElementId = activeElement?.id;
+      const selectionStart = activeElement?.selectionStart;
+      const selectionEnd = activeElement?.selectionEnd;
+      
+      // Validate input
+      if (value !== '' && !/^\d*\.?\d*$/.test(value)) return;
+      
+      // Update state
+      AppState.amount = value;
+      
+      const numVal = parseFloat(value) || 0;
+      const assetSymbol = AppState.selectedAsset?.symbol || 'USDC';
+      const price = getPrice(assetSymbol);
+      const usdValue = formatUSD(numVal * price);
+      
+      // Update ONLY the calculated values, not the entire DOM
+      
+      // 1. Trade Tab - Receive amount
+      const tradeReceiveEl = document.getElementById('trade-receive-amount');
+      if (tradeReceiveEl && AppState.activeTab === 'trade') {
+        const fromPrice = getPrice(assetSymbol);
+        const toSymbol = assetSymbol === 'BTC' ? 'ETH' : 'BTC';
+        const toPrice = getPrice(toSymbol);
+        const exchangeRate = fromPrice / toPrice;
+        tradeReceiveEl.value = value ? (numVal * exchangeRate * (1 - FEES.SWAP)).toFixed(6) : '';
+      }
+      
+      // 2. USD value displays
+      const updateUSDDisplay = (id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = `≈ ${usdValue}`;
+      };
+      
+      ['payment-usd-text', 'modal-usd-text'].forEach(updateUSDDisplay);
+      
+      // 3. Modal display
+      const modalMainDisplayEl = document.getElementById('modal-main-display');
+      if (modalMainDisplayEl) {
+        modalMainDisplayEl.innerHTML = `${value || '0.00'} <span class="text-xl text-slate-400 ml-2">${assetSymbol}</span>`;
+      }
+      
+      // Restore focus and cursor position if we were typing
+      if (activeElementId) {
+        const element = document.getElementById(activeElementId);
+        if (element) {
+          element.focus();
+          if (element.selectionStart !== undefined && selectionStart !== null) {
+            element.setSelectionRange(selectionStart, selectionEnd || selectionStart);
+          }
+        }
+      }
+    }
+
+    function updateRecipient(value) {
+      AppState.recipient = value;
+      const modalRecipientEl = document.getElementById('modal-recipient-display');
+      if(modalRecipientEl) modalRecipientEl.textContent = value || '0x...';
+    }
+
+    function setMaxAmount() {
+        if (!AppState.selectedAsset) return;
+        const max = AppState.selectedAsset.walletBalance;
+        AppState.amount = max.toString();
+        
+        // Update the input field that's currently active
+        const activeInput = document.activeElement;
+        if (activeInput && activeInput.type === 'number') {
+            activeInput.value = max;
+            updateAmount(max.toString());
+        } else {
+            // Fallback to modal input
+            const modalInput = document.getElementById('modal-amount-input');
+            if (modalInput) {
+                modalInput.value = max;
+                updateAmount(max.toString());
+            }
+        }
+    }
+
+    // --- Authentication ---
+    function handleLogin(username, password) {
+      // Simple mock auth
+      if (username && password) { 
+        AppState.isAuthenticated = true;
+        AppState.user = { username: username, email: 'user@defisure.com' };
+        AppState.currentView = 'app';
+        AppState.selectedAsset = AppState.assets[0];
+        showNotification(`Welcome back, ${username}!`, 'success');
+        renderApp();
+      } else {
+        showNotification('Invalid credentials', 'error');
+      }
+    }
+
+    function handleLogout() {
+      AppState.isAuthenticated = false;
+      AppState.user = null;
+      AppState.currentView = 'login';
+      renderApp();
+    }
+
+    function showNotification(message, type = 'info') {
+      const id = 'notif-' + Date.now();
+      const notification = document.createElement('div');
+      notification.id = id;
+      const colors = {
+          success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+          error: 'bg-rose-50 border-rose-200 text-rose-800',
+          info: 'bg-blue-50 border-blue-200 text-blue-800'
+      };
+      
+      notification.className = `fixed top-6 right-6 z-[100] px-6 py-4 rounded-2xl shadow-xl border ${colors[type]} animate-slide-in-right flex items-center gap-3`;
+      notification.innerHTML = `
+        <i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info'}" class="w-5 h-5"></i>
+        <span class="font-medium text-sm">${message}</span>
+      `;
+      document.body.appendChild(notification);
+      lucide.createIcons();
+      setTimeout(() => {
+          const el = document.getElementById(id);
+          if(el) el.remove();
+      }, 4000);
+    }
+
+    // --- Rendering Functions (Only called when needed) ---
+    function renderApp() {
+      const root = document.getElementById('root');
+      if (!root) return;
+
+      if (AppState.currentView === 'login') {
+        root.innerHTML = renderLoginPage();
+      } else if (AppState.currentView === 'register') {
+        root.innerHTML = renderRegisterPage();
+      } else if (AppState.isAuthenticated) {
+        root.innerHTML = renderMainApp();
+      }
+      
+      // Defer icon creation to next tick
+      setTimeout(() => {
+        lucide.createIcons();
+        
+        // Auto-focus modal input if modal is open
+        if (AppState.modalType) {
+            const modalInput = document.getElementById('modal-amount-input');
+            if (modalInput) {
+                modalInput.focus();
+                // Place cursor at end
+                modalInput.setSelectionRange(modalInput.value.length, modalInput.value.length);
+            }
+        }
+      }, 10);
+    }
+
+    function renderLoginPage() {
+      return `
+        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-violet-50">
+          <div class="w-full max-w-md animate-fade-in glass-panel rounded-[2rem] p-8 shadow-2xl">
+            <div class="flex flex-col items-center mb-8">
+              <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 mb-4">
+                <i data-lucide="shield-check" class="text-white w-8 h-8"></i>
+              </div>
+              <h1 class="text-2xl font-black tracking-tight text-center">DeFiSure <span class="text-indigo-600">LEND</span></h1>
+              <p class="text-slate-500 text-sm mt-1">Institutional Grade DeFi</p>
+            </div>
+            
+            <form onsubmit="event.preventDefault(); handleLogin(this.username.value, this.password.value)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1 ml-1">Username</label>
+                <input name="username" type="text" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white transition-all" placeholder="Enter username" required>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1 ml-1">Password</label>
+                <input name="password" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white transition-all" placeholder="••••••••" required>
+              </div>
+              <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 mt-2">Sign In</button>
+            </form>
+            
+            <div class="mt-6 text-center">
+               <span class="text-slate-400 text-sm">Don't have an account?</span>
+               <button onclick="showNotification('Registration closed for demo', 'info')" class="text-indigo-600 font-bold text-sm hover:underline ml-1">Create Account</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRegisterPage() {
+      return `
+        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-violet-50">
+          <div class="w-full max-w-md animate-fade-in glass-panel rounded-[2rem] p-8 shadow-2xl">
+            <div class="flex items-center mb-6">
+              <button onclick="AppState.currentView = 'login'; renderApp()" class="flex items-center gap-2 text-slate-500 hover:text-slate-700">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                <span class="font-medium">Back to Login</span>
+              </button>
+            </div>
+            
+            <h2 class="text-2xl font-black mb-6">Create Account</h2>
+            <div class="text-slate-500 text-sm mb-6">
+              Registration is simulated for this demo. Use any username/password.
+            </div>
+            
+            <form onsubmit="event.preventDefault(); handleLogin(this.username.value, this.password.value)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1 ml-1">Username</label>
+                <input name="username" type="text" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white transition-all" placeholder="Choose a username" required>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1 ml-1">Password</label>
+                <input name="password" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white transition-all" placeholder="••••••••" required>
+              </div>
+              <button type="submit" class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 mt-2">Create Account</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMainApp() {
+      const stats = calculateStats();
+      return `
+        <div class="min-h-screen bg-[#fcfdfe] text-slate-900 font-sans pb-24 lg:pb-12">
+          <!-- Navbar -->
+          <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-100 px-4 lg:px-8 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white shadow-md">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+              </div>
+              <div class="hidden sm:block">
+                <h1 class="text-base font-black leading-none">DeFiSure</h1>
+                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Protocol V2</span>
+              </div>
+            </div>
+            
+            <!-- Desktop Nav -->
+            <nav class="hidden lg:flex items-center gap-1 bg-slate-100/50 p-1.5 rounded-xl border border-slate-200/50">
+              ${['portfolio', 'markets', 'trade', 'savings', 'payments'].map(tab => `
+                <button onclick="AppState.activeTab = '${tab}'; renderApp()" 
+                  class="px-5 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all ${AppState.activeTab === tab ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">
+                  ${tab}
+                </button>
+              `).join('')}
+            </nav>
+            
+            <div class="flex items-center gap-2">
+                <div class="hidden md:flex flex-col items-end mr-2">
+                    <span class="text-xs font-bold text-slate-700">${AppState.user?.username}</span>
+                    <div class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span class="text-[10px] text-slate-400">Connected</span>
+                    </div>
+                </div>
+                <button onclick="handleLogout()" class="p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+          </header>
+
+          <main class="max-w-7xl mx-auto px-4 lg:px-8 mt-8">
+            ${renderActiveTabContent(stats)}
+          </main>
+          
+          <!-- Mobile Nav -->
+          <nav class="fixed bottom-0 left-0 right-0 lg:hidden bg-white/95 backdrop-blur-lg border-t border-slate-200/60 p-2 flex justify-around z-40">
+            ${['portfolio', 'markets', 'trade', 'savings', 'payments'].map(tab => `
+              <button onclick="AppState.activeTab = '${tab}'; renderApp()" 
+                class="p-2 rounded-xl flex flex-col items-center gap-1 transition-colors ${AppState.activeTab === tab ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 hover:text-slate-600'}">
+                <i data-lucide="${getTabIcon(tab)}" class="w-5 h-5"></i>
+                <span class="text-[9px] font-bold uppercase tracking-wide">${tab === 'trade' ? 'Swap' : tab.slice(0, 4)}</span>
+              </button>
+            `).join('')}
+          </nav>
+          
+          ${AppState.modalType ? renderModal() : ''}
+        </div>
+      `;
+    }
+
+    function getTabIcon(tab) {
+        const icons = { 
+            portfolio: 'briefcase', 
+            markets: 'bar-chart-2', 
+            trade: 'arrow-left-right', 
+            savings: 'piggy-bank', 
+            payments: 'send' 
+        };
+        return icons[tab] || 'circle';
+    }
+
+    function renderActiveTabContent(stats) {
+      const renderers = {
+        portfolio: () => renderPortfolio(stats),
+        markets: () => renderMarkets(),
+        trade: () => renderTrade(),
+        savings: () => renderSavings(),
+        payments: () => renderPayments()
+      };
+      return (renderers[AppState.activeTab] || renderPortfolio)(stats);
+    }
+
+    function renderPortfolio(stats) {
+      return `
+        <div class="space-y-8 animate-fade-in">
+          <!-- Overview Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-[1.5rem] p-6 text-white shadow-xl shadow-indigo-200 relative overflow-hidden group">
+              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-16 -mt-16"></div>
+              <div class="relative z-10">
+                  <p class="text-indigo-100 text-xs font-bold uppercase tracking-widest mb-2">Net Worth</p>
+                  <p class="text-4xl font-black tracking-tight">${formatUSD(stats.netWorth)}</p>
+                  <div class="mt-6 flex gap-3">
+                    <button onclick="requestFaucet()" class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-bold backdrop-blur-sm transition-all border border-white/10">
+                        Faucet
+                    </button>
+                    <button onclick="AppState.activeTab='markets'; renderApp()" class="px-4 py-2 bg-white text-indigo-600 rounded-lg text-xs font-bold hover:shadow-lg transition-all">
+                        Invest
+                    </button>
+                  </div>
+              </div>
+            </div>
+            
+            <div class="bg-white rounded-[1.5rem] p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
+              <div>
+                  <div class="flex justify-between items-start mb-2">
+                      <p class="text-slate-500 text-xs font-bold uppercase tracking-widest">Health Factor</p>
+                      <i data-lucide="activity" class="w-4 h-4 text-emerald-500"></i>
+                  </div>
+                  <p class="text-3xl font-black ${stats.healthFactor > 1.5 ? 'text-emerald-600' : 'text-amber-500'}">
+                    ${stats.healthFactor.toFixed(2)}
+                  </p>
+              </div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-4 overflow-hidden">
+                <div class="bg-emerald-500 h-full rounded-full transition-all duration-1000" style="width: ${Math.min(stats.healthFactor * 30, 100)}%"></div>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-2 font-medium">Liquidation risk at < 1.00</p>
+            </div>
+            
+            <div class="bg-white rounded-[1.5rem] p-6 border border-slate-200 shadow-sm">
+               <p class="text-slate-500 text-xs font-bold uppercase tracking-widest mb-2">Active Assets</p>
+               <div class="grid grid-cols-2 gap-4 mt-4">
+                  <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <span class="text-xs text-slate-500 block mb-1">Supplied</span>
+                    <span class="font-bold text-slate-900">${formatUSD(stats.supplyBalance)}</span>
+                  </div>
+                  <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <span class="text-xs text-slate-500 block mb-1">Borrowed</span>
+                    <span class="font-bold text-slate-900">${formatUSD(stats.borrowBalance)}</span>
+                  </div>
+               </div>
+            </div>
+          </div>
+          
+          <!-- Assets List -->
+          <div>
+            <div class="flex justify-between items-center mb-5">
+                <h3 class="font-black text-xl text-slate-900">Your Wallet</h3>
+                <button onclick="requestFaucet()" class="text-indigo-600 text-xs font-bold hover:underline flex items-center gap-1">
+                  <i data-lucide="coins" class="w-3 h-3"></i>
+                  Get Test Assets
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                ${AppState.assets.map(asset => `
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:shadow-md transition-all group">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">${asset.logo}</span>
+                            <div>
+                                <p class="font-black text-slate-900 leading-none">${asset.symbol}</p>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase mt-1">${asset.name}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-1 rounded-md">
+                            ${formatUSD(getPrice(asset.symbol))}
+                        </span>
+                    </div>
+                    
+                    <div class="space-y-1 mb-5">
+                        <p class="text-2xl font-bold text-slate-900 tracking-tight">${formatNumber(asset.walletBalance)}</p>
+                        <p class="text-xs font-medium text-slate-400">≈ ${formatUSD(asset.walletBalance * getPrice(asset.symbol))}</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 opacity-100 transition-opacity">
+                        <button onclick="AppState.selectedAsset = AppState.assets.find(a => a.symbol === '${asset.symbol}'); AppState.modalType = 'supply'; renderApp()" 
+                            class="py-2.5 bg-indigo-50 text-indigo-600 rounded-xl text-xs font-bold hover:bg-indigo-100 transition-colors">
+                            Supply
+                        </button>
+                        <button onclick="AppState.selectedAsset = AppState.assets.find(a => a.symbol === '${asset.symbol}'); AppState.modalType = 'borrow'; renderApp()" 
+                            class="py-2.5 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-colors">
+                            Borrow
+                        </button>
+                    </div>
+                </div>
+                `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMarkets() {
+      return `
+        <div class="bg-white rounded-[1.5rem] border border-slate-200 overflow-hidden shadow-sm animate-fade-in">
+          <div class="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <h2 class="font-black text-lg">Lending Markets</h2>
+            <div class="text-xs font-medium text-slate-500">Live APY Updates</div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="bg-slate-50 text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+                <tr>
+                    <th class="px-6 py-4">Asset</th>
+                    <th class="px-6 py-4">Total Supply</th>
+                    <th class="px-6 py-4">Supply APY</th>
+                    <th class="px-6 py-4">Borrow APY</th>
+                    <th class="px-6 py-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+                ${AppState.assets.map(a => `
+                  <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="px-6 py-5 font-bold text-slate-900 flex items-center gap-3">
+                        <span class="text-xl">${a.logo}</span> 
+                        <div>
+                            <span class="block">${a.name}</span>
+                            <span class="text-[10px] text-slate-400 font-medium uppercase">${a.symbol}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-5 font-medium text-slate-600">$${(Math.random() * 50 + 10).toFixed(1)}M</td>
+                    <td class="px-6 py-5 text-emerald-600 font-bold bg-emerald-50/30">${a.supplyApy}%</td>
+                    <td class="px-6 py-5 text-indigo-600 font-bold bg-indigo-50/30">${a.borrowApy}%</td>
+                    <td class="px-6 py-5 text-right">
+                      <div class="flex justify-end gap-2">
+                        <button onclick="AppState.selectedAsset = AppState.assets.find(as => as.symbol === '${a.symbol}'); AppState.modalType = 'supply'; renderApp()" 
+                          class="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-all shadow-sm">
+                          Supply
+                        </button>
+                        <button onclick="AppState.selectedAsset = AppState.assets.find(as => as.symbol === '${a.symbol}'); AppState.modalType = 'borrow'; renderApp()" 
+                          class="px-4 py-2 border border-slate-200 text-slate-600 bg-white rounded-lg text-xs font-bold hover:bg-slate-50 transition-all shadow-sm">
+                          Borrow
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTrade() {
+      // Calculate exchange preview
+      const fromSymbol = AppState.selectedAsset?.symbol || 'BTC';
+      const toSymbol = fromSymbol === 'BTC' ? 'ETH' : 'BTC';
+      const fromPrice = getPrice(fromSymbol);
+      const toPrice = getPrice(toSymbol);
+      const rate = fromPrice / toPrice;
+      const initialReceive = AppState.amount ? (parseFloat(AppState.amount) * rate * (1 - FEES.SWAP)).toFixed(6) : '';
+
+      return `
+        <div class="max-w-xl mx-auto animate-fade-in py-6">
+          <div class="bg-white rounded-[2rem] p-8 border border-slate-200 shadow-xl">
+             <div class="flex justify-between items-center mb-6">
+                 <h2 class="text-xl font-black">Swap Assets</h2>
+                 <button class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                   <i data-lucide="settings" class="w-5 h-5 text-slate-400"></i>
+                 </button>
+             </div>
+             
+             <div class="space-y-2 relative">
+               <!-- Pay Section -->
+               <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors">
+                 <div class="flex justify-between text-xs text-slate-500 font-bold mb-3">
+                    <span>You Pay</span>
+                    <span>Balance: ${formatNumber(AppState.selectedAsset?.walletBalance || 0)}</span>
+                 </div>
+                 <div class="flex items-center gap-4">
+                   <input type="number" 
+                          id="trade-input-amount" 
+                          value="${AppState.amount}" 
+                          oninput="updateAmount(this.value)"
+                          class="bg-transparent text-3xl font-black w-full text-slate-900 placeholder-slate-300" 
+                          placeholder="0.00">
+                   <div class="flex-shrink-0">
+                       <select onchange="AppState.selectedAsset = AppState.assets.find(a => a.symbol === this.value); renderApp()" 
+                            class="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold text-sm shadow-sm cursor-pointer hover:bg-slate-50">
+                         ${AppState.assets.map(a => `<option value="${a.symbol}" ${AppState.selectedAsset?.symbol === a.symbol ? 'selected' : ''}>${a.symbol}</option>`).join('')}
+                       </select>
+                   </div>
+                 </div>
+                 <div class="mt-2 text-xs font-bold text-slate-400">
+                   ≈ ${AppState.amount ? formatUSD(parseFloat(AppState.amount) * fromPrice) : '$0.00'}
+                 </div>
+               </div>
+               
+               <!-- Swap Arrow -->
+               <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-md">
+                        <i data-lucide="arrow-down" class="w-4 h-4 text-indigo-600"></i>
+                    </div>
+               </div>
+               
+               <!-- Receive Section -->
+               <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                 <div class="flex justify-between text-xs text-slate-500 font-bold mb-3">
+                    <span>You Receive</span>
+                    <span>(Estimated)</span>
+                 </div>
+                 <div class="flex items-center gap-4">
+                   <input type="text" 
+                          id="trade-receive-amount" 
+                          readonly 
+                          value="${initialReceive}" 
+                          class="bg-transparent text-3xl font-black w-full text-slate-900 cursor-default" 
+                          placeholder="0.00">
+                   <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 font-bold text-sm shadow-sm flex items-center gap-2">
+                        ${toSymbol}
+                   </div>
+                 </div>
+                 <div class="mt-2 text-xs font-bold text-slate-400">
+                   1 ${fromSymbol} ≈ ${rate.toFixed(4)} ${toSymbol}
+                 </div>
+               </div>
+               
+               <button onclick="AppState.modalType = 'swap'; renderApp()" 
+                      class="w-full py-4 mt-6 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 transition-all">
+                    Review Swap
+               </button>
+             </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPayments() {
+        const usdVal = AppState.amount ? formatUSD(parseFloat(AppState.amount) * getPrice(AppState.selectedAsset?.symbol || 'USDC')) : '$0.00';
+      return `
+        <div class="max-w-xl mx-auto animate-fade-in py-6">
+           <div class="bg-white rounded-[2rem] p-8 border border-slate-200 shadow-xl">
+             <h2 class="text-xl font-black mb-6 flex items-center gap-2">
+               <i data-lucide="send" class="w-5 h-5"></i> Send Crypto
+             </h2>
+             <div class="space-y-6">
+                <!-- Recipient Input -->
+                <div>
+                  <label class="text-xs font-bold text-slate-500 uppercase ml-1">Recipient Address</label>
+                  <div class="mt-2 relative">
+                      <input type="text" 
+                             value="${AppState.recipient}" 
+                             oninput="updateRecipient(this.value)"
+                             class="w-full pl-4 pr-10 py-4 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm focus:bg-white transition-all" 
+                             placeholder="0x...">
+                      <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                        <i data-lucide="qr-code" class="w-5 h-5 cursor-pointer hover:text-indigo-600"></i>
+                      </div>
+                  </div>
+                </div>
+                
+                <!-- Amount Input -->
+                <div>
+                  <label class="text-xs font-bold text-slate-500 uppercase ml-1">Amount</label>
+                  <div class="flex items-center gap-3 mt-2">
+                    <div class="flex-1 relative">
+                        <input id="payment-amount-input" 
+                               type="number" 
+                               value="${AppState.amount}" 
+                               oninput="updateAmount(this.value)"
+                               class="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold focus:bg-white transition-all" 
+                               placeholder="0.00">
+                        <button onclick="setMaxAmount()" 
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded hover:bg-indigo-100 transition-colors">
+                          MAX
+                        </button>
+                    </div>
+                    <select onchange="AppState.selectedAsset = AppState.assets.find(a => a.symbol === this.value); renderApp()" 
+                        class="px-4 py-4 bg-white border border-slate-200 rounded-xl font-bold text-sm shadow-sm cursor-pointer">
+                       ${AppState.assets.map(a => `<option value="${a.symbol}" ${AppState.selectedAsset?.symbol === a.symbol ? 'selected' : ''}>${a.symbol}</option>`).join('')}
+                    </select>
+                  </div>
+                  <p id="payment-usd-text" class="text-xs text-slate-400 mt-2 font-bold text-right">
+                    ≈ ${usdVal}
+                  </p>
+                </div>
+                
+                <button onclick="AppState.modalType = 'payment'; renderApp()" 
+                        class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold text-base hover:bg-indigo-700 transition-all">
+                  Review Payment
+                </button>
+             </div>
+           </div>
+        </div>
+      `;
+    }
+
+    function renderSavings() {
+        return `
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
+            ${AppState.assets.map(asset => `
+              <div class="bg-white rounded-[1.5rem] p-6 border border-slate-200 hover:border-emerald-200 transition-all group">
+                <div class="flex justify-between items-start mb-6">
+                  <div class="flex items-center gap-3">
+                    <span class="text-3xl">${asset.logo}</span>
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">${asset.symbol}</h3>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Savings Vault</p>
+                    </div>
+                  </div>
+                  <div class="text-right bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-100">
+                    <p class="text-lg font-black text-emerald-600 leading-none">${asset.savingsApy}%</p>
+                    <p class="text-[9px] font-bold text-emerald-800/60 uppercase">APY</p>
+                  </div>
+                </div>
+                
+                <div class="space-y-5">
+                  <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <div class="flex justify-between text-xs mb-2">
+                      <span class="text-slate-500 font-bold">Total Saved</span>
+                      <span class="font-bold text-slate-900">${formatNumber(asset.saved)}</span>
+                    </div>
+                    <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-emerald-500 rounded-full" style="width: ${Math.min(100, (asset.saved / (asset.saved + 10)) * 100)}%"></div>
+                    </div>
+                  </div>
+                  
+                  <div class="flex gap-2">
+                    <button onclick="AppState.selectedAsset = AppState.assets.find(a => a.symbol === '${asset.symbol}'); AppState.modalType = 'stake'; renderApp()" 
+                        class="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-all">
+                        Deposit
+                    </button>
+                    <button onclick="AppState.selectedAsset = AppState.assets.find(a => a.symbol === '${asset.symbol}'); AppState.modalType = 'unstake'; renderApp()" 
+                        class="flex-1 py-3 border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-all">
+                        Withdraw
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+    }
+
+    // --- Modal System ---
+    function renderModal() {
+      const asset = AppState.selectedAsset || AppState.assets[0];
+      const modalTitle = AppState.modalType.charAt(0).toUpperCase() + AppState.modalType.slice(1);
+      const usdVal = AppState.amount ? formatUSD(parseFloat(AppState.amount) * getPrice(asset.symbol)) : '$0.00';
+
+      return `
+        <div class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-md animate-fade-in p-4 sm:p-6">
+          <div class="bg-white w-full max-w-md rounded-[2rem] p-6 sm:p-8 shadow-2xl animate-fade-in relative border border-slate-100">
+            <button onclick="AppState.modalType = null; AppState.amount = ''; AppState.recipient = ''; renderApp()" 
+                class="absolute top-6 right-6 p-2 bg-slate-50 rounded-full hover:bg-slate-100 transition-colors">
+                <i data-lucide="x" class="w-5 h-5 text-slate-400"></i>
+            </button>
+            
+            <h3 class="text-2xl font-black mb-1">${modalTitle}</h3>
+            <p class="text-sm text-slate-500 font-medium mb-6">via Polygon Network</p>
+            
+            ${AppState.modalType === 'payment' ? `
+                <div class="bg-indigo-50/50 p-4 rounded-xl mb-4 border border-indigo-100 flex items-center gap-3">
+                    <div class="p-2 bg-indigo-100 rounded-lg text-indigo-600">
+                      <i data-lucide="user" class="w-4 h-4"></i>
+                    </div>
+                    <div class="overflow-hidden">
+                        <p class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">Recipient</p>
+                        <p id="modal-recipient-display" class="font-mono text-sm font-bold text-slate-900 truncate">
+                          ${AppState.recipient || '...'}
+                        </p>
+                    </div>
+                </div>
+            ` : ''}
+
+            <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 mb-6 text-center hover:border-indigo-200 transition-colors">
+              <p class="text-xs font-bold text-slate-400 uppercase mb-2">Amount</p>
+              <div class="flex items-center justify-center gap-2 mb-2">
+                 <input id="modal-amount-input" 
+                        type="number" 
+                        value="${AppState.amount}" 
+                        oninput="updateAmount(this.value)"
+                        class="bg-transparent text-5xl font-black text-center w-full outline-none text-slate-900 placeholder-slate-200" 
+                        placeholder="0.00"
+                        autofocus>
+              </div>
+              <div id="modal-main-display" class="hidden-display">
+                ${AppState.amount || '0.00'} <span class="text-xl text-slate-400 ml-2">${asset.symbol}</span>
+              </div>
+              <p id="modal-usd-text" class="text-sm font-bold text-slate-400">≈ ${usdVal}</p>
+              
+              <!-- Quick Action Percentages -->
+               <div class="flex justify-center gap-2 mt-4">
+                  <button onclick="setMaxAmount()" 
+                          class="px-3 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-bold text-slate-500 hover:border-indigo-400 hover:text-indigo-600 transition-all">
+                    MAX
+                  </button>
+               </div>
+            </div>
+
+            <div class="space-y-3 mb-8 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+               <div class="flex justify-between text-xs">
+                   <span class="text-slate-500 font-bold">Network Fee</span>
+                   <span class="font-bold text-emerald-600 flex items-center gap-1">
+                     <i data-lucide="zap" class="w-3 h-3"></i> Free (Subsidy)
+                   </span>
+               </div>
+               <div class="flex justify-between text-xs">
+                   <span class="text-slate-500 font-bold">Processing Time</span>
+                   <span class="font-bold text-slate-900">~2 seconds</span>
+               </div>
+            </div>
+
+            <button onclick="executeTransaction()" 
+                    class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 transition-all">
+                Confirm Transaction
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Core Logic ---
+
+    function requestFaucet() {
+        AppState.assets.forEach(a => {
+            if(a.symbol === 'USDC') a.walletBalance += 1000;
+            if(a.symbol === 'ETH') a.walletBalance += 0.5;
+            if(a.symbol === 'MATIC') a.walletBalance += 100;
+        });
+        showNotification('Test funds added to wallet!', 'success');
+        renderApp();
+    }
+
+    function executeTransaction() {
+        const amount = parseFloat(AppState.amount);
+        const type = AppState.modalType;
+        const asset = AppState.selectedAsset || AppState.assets[0];
+
+        // 1. Validation
+        if (!amount || amount <= 0) {
+            showNotification('Please enter a valid amount', 'error');
+            const input = document.getElementById('modal-amount-input');
+            if(input) {
+                input.classList.add('shake');
+                setTimeout(() => input.classList.remove('shake'), 500);
+            }
+            return;
+        }
+
+        // 2. Balance Check
+        const assetRef = AppState.assets.find(a => a.symbol === asset.symbol);
+        
+        // Strict balance check for outgoing transactions
+        if (['payment', 'supply', 'stake', 'swap'].includes(type) && amount > assetRef.walletBalance) {
+            showNotification(`Insufficient ${asset.symbol} balance. Available: ${formatNumber(assetRef.walletBalance)}`, 'error');
+            return;
+        }
+        
+        if (type === 'unstake' && amount > assetRef.saved) {
+             showNotification(`Insufficient staked balance. Staked: ${formatNumber(assetRef.saved)}`, 'error');
+             return;
+        }
+
+        // 3. Execute transaction
+        let successMessage = '';
+        
+        if (type === 'supply') {
+            assetRef.walletBalance -= amount;
+            assetRef.supplied += amount;
+            successMessage = `Supplied ${formatNumber(amount)} ${asset.symbol} successfully!`;
+        } else if (type === 'borrow') {
+            assetRef.walletBalance += amount;
+            assetRef.borrowed += amount;
+            successMessage = `Borrowed ${formatNumber(amount)} ${asset.symbol} successfully!`;
+        } else if (type === 'stake') {
+            assetRef.walletBalance -= amount;
+            assetRef.saved += amount;
+            successMessage = `Staked ${formatNumber(amount)} ${asset.symbol} in savings vault!`;
+        } else if (type === 'unstake') {
+            assetRef.walletBalance += amount;
+            assetRef.saved -= amount;
+            successMessage = `Unstaked ${formatNumber(amount)} ${asset.symbol} from savings!`;
+        } else if (type === 'payment') {
+            assetRef.walletBalance -= amount;
+            successMessage = `Payment of ${formatNumber(amount)} ${asset.symbol} sent successfully!`;
+        } else if (type === 'swap') {
+            // Swap logic
+            assetRef.walletBalance -= amount;
+            const toSymbol = asset.symbol === 'BTC' ? 'ETH' : 'BTC';
+            const toAsset = AppState.assets.find(a => a.symbol === toSymbol);
+            if(toAsset) {
+                const rate = getPrice(asset.symbol) / getPrice(toSymbol);
+                const received = amount * rate * (1 - FEES.SWAP);
+                toAsset.walletBalance += received;
+                successMessage = `Swapped ${formatNumber(amount)} ${asset.symbol} for ${formatNumber(received)} ${toSymbol}`;
+            } else {
+                // Fallback for demo if target not found (refund)
+                assetRef.walletBalance += amount;
+                showNotification('Swap target not supported in demo', 'error');
+                return;
+            }
+        }
+
+        // 4. Success State
+        showNotification(successMessage, 'success');
+        
+        // 5. Cleanup & Re-render
+        AppState.modalType = null;
+        AppState.amount = '';
+        AppState.recipient = '';
+        renderApp();
+    }
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+        renderApp();
+    });
+  </script>
+</body>
+</html>
